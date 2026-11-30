@@ -5,7 +5,7 @@
 # Analogo a graficar_todas_configuraciones.sh de forces_old/ (ahora en viejo/), adaptado al
 # nuevo script/columnas.
 
-CONTENEDOR="${CONTENEDOR:-/home/juli/work/lab/containers/workstation_full.sif}"  # se puede cambiar con: export CONTENEDOR=/ruta/al.sif
+CONTENEDOR="${CONTENEDOR:-/home/juli/work/container/workstation_full.sif}"  # se puede cambiar con: export CONTENEDOR=/ruta/al.sif
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$DIR/../.." && pwd)"
 RESULTADOS_DIR="${RESULTADOS_DIR:-$REPO_DIR}"  # igual que analysis/rutas.py

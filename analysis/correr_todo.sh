@@ -22,7 +22,7 @@
 #   APPTAINER_BIND  carpetas que ve el contenedor (ej. /mnt/c)
 set -euo pipefail
 
-CONTENEDOR="${CONTENEDOR:-$HOME/work/lab/containers/workstation_full.sif}"
+CONTENEDOR="${CONTENEDOR:-$HOME/work/container/workstation_full.sif}"
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$DIR/.." && pwd)"
 RESULTADOS_DIR="${RESULTADOS_DIR:-$REPO_DIR}"

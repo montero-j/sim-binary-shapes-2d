@@ -48,7 +48,7 @@ fi
 echo "✅ Datos filtrados ($((LINEAS - 1)) partículas). Generando gráfico..."
 
 
-CONTENEDOR="${CONTENEDOR:-/home/juli/work/lab/containers/workstation_full.sif}"  # se puede cambiar con: export CONTENEDOR=/ruta/al.sif
+CONTENEDOR="${CONTENEDOR:-/home/juli/work/container/workstation_full.sif}"  # se puede cambiar con: export CONTENEDOR=/ruta/al.sif
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 

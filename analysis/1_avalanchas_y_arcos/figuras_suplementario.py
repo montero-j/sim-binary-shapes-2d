@@ -8,7 +8,8 @@ Genera en 5_graficos_finales/:
   SM-matrix-linear.pdf         <s> (escala lineal) vs chi, cuatro formas
   SM-clogging-zoom.pdf         2x2: ln(<s>+1) vs chi en 0 <= chi <= 0.2, una
                                curva por R_a, con el valor del sistema puro
-  SM-avalanche-boxplot.pdf     distribucion de s a chi = 0.2
+  SM-avalanche-boxplot.pdf     distribucion de s a chi = 0.2 (violin, eje log;
+                               el nombre se conserva por supplementary.tex)
   SM-tortuosity-vs-chi.pdf     tortuosidad media del arco vs chi (con chi = 0)
   SM-arch-geometry-chi0.2.pdf  2x2 a chi = 0.2: (a) tortuosidad, (b) ell_arch
                                vs L_arch, (c) L_arch/2h_arch, (d) h_arch
@@ -67,6 +68,14 @@ def etiqueta(sis):
 
 def color(sis):
     return CFG.system_style.get(sis, ('black', 'o'))
+
+
+# en los violines el negro de Disco-Disco tapa las lineas de cuartiles: gris
+GRIS_DISCO = '#9a9a9a'
+
+
+def paleta_violin(presentes):
+    return {s: GRIS_DISCO if s == 'Disco(G)-Disco(C)' else color(s)[0] for s in presentes}
 
 
 def con_ra(df, r_a=R_A):
@@ -143,9 +152,10 @@ def fig_boxplot(av_path, index_path):
         print("  [!] sin avalanchas a chi = 0.2 y R_a = 0.1")
         return
     fig, ax = plt.subplots()
-    sns.boxplot(data=av, x='sistema', y='tamano_big', hue='sistema', order=presentes,
-                palette={s: color(s)[0] for s in presentes}, legend=False, ax=ax)
-    ax.set_yscale('log')
+    # log_scale: la KDE del violin se calcula en log(s), no en s lineal
+    sns.violinplot(data=av, x='sistema', y='tamano_big', hue='sistema', order=presentes,
+                   palette=paleta_violin(presentes), inner='quartile', legend=False,
+                   ax=ax, cut=0, log_scale=True)
     ax.set_xticks(range(len(presentes)))
     ax.set_xticklabels([etiqueta(s) for s in presentes], rotation=15)
     ax.set_xlabel(None)
@@ -187,7 +197,7 @@ def fig_geometria_chi_fijo(df_arcos):
     if not presentes:
         print("  [!] sin arcos a chi = 0.2 y R_a = 0.1")
         return
-    paleta = {s: color(s)[0] for s in presentes}
+    paleta = paleta_violin(presentes)  # tambien en (b), para que coincida
     ticks = [etiqueta(s).replace('-', '-\n') for s in presentes]
     fig, axes = plt.subplots(2, 2, figsize=(10, 7.5))
     (a, b), (c_, e) = axes
@@ -211,8 +221,8 @@ def fig_geometria_chi_fijo(df_arcos):
                    inner='quartile', legend=False, ax=c_, cut=0)
     c_.set_ylabel(r"Arch Aspect Ratio $L_{\rm arch}/2h_{\rm arch}$")
 
-    sns.boxplot(data=d, x='sistema', y='Altura', hue='sistema', order=presentes, palette=paleta,
-                legend=False, ax=e)
+    sns.violinplot(data=d, x='sistema', y='Altura', hue='sistema', order=presentes, palette=paleta,
+                   inner='quartile', legend=False, ax=e, cut=0)
     e.set_ylabel(r"Arch Height $h_{\rm arch}/d$")
 
     for ax in (a, c_, e):
