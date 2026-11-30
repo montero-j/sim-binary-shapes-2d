@@ -20,6 +20,7 @@ graficos_finales.py --solo_composicion, temporal_chi.py.
 Uso:
   python3 figuras_suplementario.py
 """
+import argparse
 import os
 import sys
 
@@ -155,7 +156,8 @@ def fig_boxplot(av_path, index_path):
 # ---------------------------------------------------------------------------
 # Arcos (resultados_completos_arcos.csv)
 # ---------------------------------------------------------------------------
-def fig_tortuosity_vs_chi(df_arcos):
+def fig_tortuosity_vs_chi(df_arcos, min_arcos=20):
+    """Tortuosidad media vs chi; solo los chi con al menos min_arcos arcos."""
     mezclas = con_ra(df_arcos[df_arcos['sistema'].isin(SISTEMAS) & (df_arcos['chi'] > 0)])
     d = pd.concat([mezclas, gf.puros_como_mezcla(df_arcos, mezclas, SISTEMAS)], ignore_index=True)
     d = d[d['chi'] <= 0.4 + 1e-9]
@@ -165,7 +167,9 @@ def fig_tortuosity_vs_chi(df_arcos):
         if g.empty:
             continue
         s = g.groupby('chi')['Tortuosidad'].agg(['mean', 'std', 'count']).reset_index()
-        s = s[s['count'] >= 20]
+        for _, f in s[s['count'] < min_arcos].iterrows():
+            print(f"  [!] {etiqueta(sis)} chi = {f['chi']:g}: {int(f['count'])} arcos (< {min_arcos}), no se grafica")
+        s = s[s['count'] >= min_arcos]
         c, m = color(sis)
         ax.errorbar(s['chi'], s['mean'], yerr=s['std'] / np.sqrt(s['count']), fmt=f'{m}-', color=c,
                     label=etiqueta(sis), **gf.ERRORBAR_KW)
@@ -222,6 +226,10 @@ def fig_geometria_chi_fijo(df_arcos):
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--min_arcos', type=int, default=20,
+                    help='SM-tortuosity-vs-chi: minimo de arcos para graficar un chi (default 20)')
+    args = ap.parse_args()
     gf.aplicar_estilo()
     print("[+] Figuras del Supplemental (R_a = 0.1)")
     if os.path.exists(CFG.data_path):
@@ -234,7 +242,7 @@ def main():
         fig_boxplot(CFG.raw_flow_path, gf.rutas.MASTER_INDEX)
     if os.path.exists(CFG.arcos_path):
         df_arcos = gf.prepare_arcos(pd.read_csv(CFG.arcos_path))
-        fig_tortuosity_vs_chi(df_arcos)
+        fig_tortuosity_vs_chi(df_arcos, args.min_arcos)
         fig_geometria_chi_fijo(df_arcos)
     else:
         print(f"  [!] no esta {CFG.arcos_path}")
