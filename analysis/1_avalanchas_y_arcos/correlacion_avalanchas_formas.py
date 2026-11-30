@@ -59,6 +59,8 @@ CHI_FIG_DISCO = [0.01, 0.04, 0.08, 0.12, 0.16, 0.2]
 # chi de los ejemplos de la figura resumen (el mas cercano disponible de cada forma)
 CHI_RESUMEN = [0.1, 0.3]
 CHI_RESUMEN_DISCO = [0.1, 0.2]
+# letra de las leyendas de autocorrelacion_formas (pt); se cambia con --fs_leyenda
+FS_LEYENDA_RESUMEN = 16
 
 
 # ---------------------------------------------------------------------------
@@ -335,7 +337,8 @@ def figura_resumen_autocorrelacion(ejemplos, rhos, out, k_max):
             ax.plot(k, rho, marker=marker, ls=ls, color=color, ms=5,
                     mfc=color if ls == '-' else 'white', label=rf"$\chi = {chi:g}$")
         ax.set_xlim(-0.5, k_max + 0.5)
-        ax.legend(title=nombre, loc='upper right', fontsize='small', title_fontsize='small')
+        ax.legend(title=nombre, loc='upper right', fontsize=FS_LEYENDA_RESUMEN, title_fontsize=FS_LEYENDA_RESUMEN,
+                  handlelength=2.5)
     for ax in axes[-1, :]:
         ax.set_xlabel(r"Lag $k$ (avalanches)")
     for ax in axes[:, 0]:
@@ -344,7 +347,7 @@ def figura_resumen_autocorrelacion(ejemplos, rhos, out, k_max):
         ax.set_visible(False)
     for ax, letra in zip(axes.flat, "abcd"):
         # a la derecha de la caida de rho(0) = 1 a rho(1), que esta pegada al eje y
-        ax.text(0.12, 0.95, f"({letra})", transform=ax.transAxes, ha='left', va='top', fontsize='large')
+        ax.text(0.12, 0.95, f"({letra})", transform=ax.transAxes, ha='left', va='top', fontsize=FS_LEYENDA_RESUMEN)
     fig.tight_layout()
     return guardar_figura(out, fig)
 
@@ -438,6 +441,7 @@ def no_pisar(path, sobrescribir):
 
 
 def main():
+    global FS_LEYENDA_RESUMEN
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--av', default=os.path.join(rutas.AVALANCHE_DIR, 'resultados_completos_esqueleto.csv'))
     ap.add_argument('--index', default=rutas.MASTER_INDEX)
@@ -447,6 +451,8 @@ def main():
     ap.add_argument('--chi_fig', type=float, nargs='+', default=None,
                     help='chi de las figuras (default: ~6 que cubren el rango; disco-disco: los del borrador)')
     ap.add_argument('--n_fig', type=int, default=6)
+    ap.add_argument('--fs_leyenda', type=float, default=FS_LEYENDA_RESUMEN,
+                    help=f'letra de las leyendas de autocorrelacion_formas en pt (default {FS_LEYENDA_RESUMEN})')
     ap.add_argument('--chi_resumen', type=float, nargs='+', default=CHI_RESUMEN,
                     help=f'chi de los ejemplos de cada poligono en las figuras resumen (default {CHI_RESUMEN})')
     ap.add_argument('--chi_resumen_disco', type=float, nargs='+', default=CHI_RESUMEN_DISCO,
@@ -455,6 +461,7 @@ def main():
     ap.add_argument('--out_dir', default=os.path.join(rutas.GRAFICOS_FINALES_DIR, 'SM_SII_correlacion'))
     ap.add_argument('--sobrescribir', action='store_true')
     args = ap.parse_args()
+    FS_LEYENDA_RESUMEN = args.fs_leyenda
 
     for p in (args.av, args.index):
         if not os.path.exists(p):
