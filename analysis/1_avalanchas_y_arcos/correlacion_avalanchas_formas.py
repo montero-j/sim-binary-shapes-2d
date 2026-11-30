@@ -25,6 +25,9 @@ NO se sobrescribe ningun archivo existente salvo con --sobrescribir):
   primer_retorno_<Forma>-Disco_Ra0.1.pdf   s_{i+1} vs s_i (log-log), ~6 chi
   autocorrelacion_<Forma>-Disco_Ra0.1.pdf  rho(k), k = 0..20, banda 95 %
   bloques_<Forma>-Disco_Ra0.1.pdf          SEM(b)/SEM(1) vs b (extra)
+  primer_retorno_formas_Ra0.1.pdf          resumen para el SM: 2 chi por forma (--chi_resumen),
+                                           una columna por forma
+  autocorrelacion_formas_Ra0.1.pdf         resumen para el SM: un panel por forma, los mismos chi
   tabla_correlacion_Ra0.1.csv / .md        una fila por (forma, chi)
   resumen_correlacion_Ra0.1.md             resumen automatico (que casos son significativos)
 
@@ -45,7 +48,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import rutas  # noqa: E402
-from estilo_figuras import aplicar_estilo, guardar_figura, ERRORBAR_KW, REF_LINE_KW, SEQ_STYLE  # noqa: E402
+from estilo_figuras import aplicar_estilo, guardar_figura, estilo_sistema, ERRORBAR_KW, REF_LINE_KW, SEQ_STYLE  # noqa: E402
 from sem_bloques import autocorrelacion  # noqa: E402
 
 FORMAS = ['Tri-Disco', 'Cuad-Disco', 'Pent-Disco', 'Disco-Disco']
@@ -53,6 +56,9 @@ BLOQUES = [1, 2, 4, 8, 16]
 Z95 = 1.96
 # chi de las figuras de disco-disco del borrador (para compararlas con las nuevas)
 CHI_FIG_DISCO = [0.01, 0.04, 0.08, 0.12, 0.16, 0.2]
+# chi de los ejemplos de la figura resumen (el mas cercano disponible de cada forma)
+CHI_RESUMEN = [0.1, 0.3]
+CHI_RESUMEN_DISCO = [0.1, 0.2]
 
 
 # ---------------------------------------------------------------------------
@@ -259,6 +265,90 @@ def figura_autocorrelacion(corridas, rhos, out, k_max):
     return guardar_figura(out, fig)
 
 
+def _ejemplos(corr_por_forma, chis, chis_disco):
+    """{forma: [(chi, h, meta, x), ...]} con el chi disponible mas cercano a
+    cada uno de los pedidos (sin repetir)."""
+    out = {}
+    for forma, corr in corr_por_forma.items():
+        pedidos = chis_disco if forma == 'Disco-Disco' else chis
+        disp = [c for c, *_ in corr]
+        sel = []
+        for c in pedidos:
+            libres = [d for d in disp if d not in sel]
+            if libres:
+                sel.append(min(libres, key=lambda d: abs(d - c)))
+        out[forma] = [t for t in corr if t[0] in sorted(sel)]
+    return out
+
+
+def figura_resumen_primer_retorno(ejemplos, stats, out):
+    """Una columna por forma, una fila por ejemplo de chi: s_{i+1} vs s_i
+    (log-log) con la diagonal, color de la forma, y chi y r_S en el titulo."""
+    aplicar_estilo()
+    formas = list(ejemplos)
+    nfil = max(len(v) for v in ejemplos.values())
+    fig, axes = plt.subplots(nfil, len(formas), figsize=(3.3 * len(formas), 3.3 * nfil), squeeze=False)
+    for j, forma in enumerate(formas):
+        color, _, nombre = estilo_sistema(forma)
+        for i in range(nfil):
+            ax = axes[i, j]
+            if i >= len(ejemplos[forma]):
+                ax.set_visible(False)
+                continue
+            chi, h, meta, x = ejemplos[forma][i]
+            a, b = x[:-1], x[1:]
+            ok = (a > 0) & (b > 0)
+            ax.loglog(a[ok], b[ok], 'o', ms=3, alpha=0.5, color=color, mec='none')
+            lo, hi = min(a[ok].min(), b[ok].min()), max(a[ok].max(), b[ok].max())
+            ax.plot([lo, hi], [lo, hi], **REF_LINE_KW)
+            titulo = rf"$\chi = {chi:g}$,  $r_S = {stats[h]['r_S']:+.2f}$"
+            ax.set_title((f"{nombre}\n" if i == 0 else "") + titulo, fontsize='medium')
+            ax.set_xlabel(r"$s_i$")
+            ax.set_ylabel(r"$s_{i+1}$")
+            ax.set_aspect('equal', adjustable='datalim')
+    fig.tight_layout()
+    return guardar_figura(out, fig)
+
+
+def figura_resumen_autocorrelacion(ejemplos, rhos, out, k_max):
+    """2x2 paneles, uno por forma, con rho(k) de los ejemplos de chi y la banda
+    +-1.96/sqrt(N) (gris oscuro: N mas grande; claro: N mas chico)."""
+    aplicar_estilo()
+    formas = list(ejemplos)
+    ncol = 2 if len(formas) > 1 else 1
+    nfil = int(np.ceil(len(formas) / ncol))
+    fig, axes = plt.subplots(nfil, ncol, figsize=(6.0 * ncol, 4.2 * nfil), sharex=True, sharey=True,
+                             squeeze=False)
+    estilos_linea = ['-', '--', ':', '-.']
+    for ax, forma in zip(axes.flat, formas):
+        color, marker, nombre = estilo_sistema(forma)
+        corr = ejemplos[forma]
+        ns = [len(x) for _, _, _, x in corr]
+        b_ang, b_anch = Z95 / np.sqrt(max(ns)), Z95 / np.sqrt(min(ns))
+        if b_anch - b_ang > 1e-3:
+            ax.axhspan(-b_anch, b_anch, color='0.92', lw=0)
+        ax.axhspan(-b_ang, b_ang, color='0.85', lw=0)
+        ax.axhline(0.0, **REF_LINE_KW)
+        for (chi, h, meta, x), ls in zip(corr, estilos_linea):
+            rho = np.concatenate([[1.0], rhos[h]])
+            k = np.arange(len(rho))
+            ax.plot(k, rho, marker=marker, ls=ls, color=color, ms=5,
+                    mfc=color if ls == '-' else 'white', label=rf"$\chi = {chi:g}$")
+        ax.set_xlim(-0.5, k_max + 0.5)
+        ax.legend(title=nombre, loc='upper right', fontsize='small', title_fontsize='small')
+    for ax in axes[-1, :]:
+        ax.set_xlabel(r"Lag $k$ (avalanches)")
+    for ax in axes[:, 0]:
+        ax.set_ylabel(r"$\rho(k)$")
+    for ax in axes.flat[len(formas):]:
+        ax.set_visible(False)
+    for ax, letra in zip(axes.flat, "abcd"):
+        # a la derecha de la caida de rho(0) = 1 a rho(1), que esta pegada al eje y
+        ax.text(0.12, 0.95, f"({letra})", transform=ax.transAxes, ha='left', va='top', fontsize='large')
+    fig.tight_layout()
+    return guardar_figura(out, fig)
+
+
 def figura_bloques(corridas, bloques, out):
     aplicar_estilo()
     colores, marcadores = SEQ_STYLE(len(corridas))
@@ -357,6 +447,10 @@ def main():
     ap.add_argument('--chi_fig', type=float, nargs='+', default=None,
                     help='chi de las figuras (default: ~6 que cubren el rango; disco-disco: los del borrador)')
     ap.add_argument('--n_fig', type=int, default=6)
+    ap.add_argument('--chi_resumen', type=float, nargs='+', default=CHI_RESUMEN,
+                    help=f'chi de los ejemplos de cada poligono en las figuras resumen (default {CHI_RESUMEN})')
+    ap.add_argument('--chi_resumen_disco', type=float, nargs='+', default=CHI_RESUMEN_DISCO,
+                    help=f'idem para disco-disco (default {CHI_RESUMEN_DISCO})')
     ap.add_argument('--k_max', type=int, default=20)
     ap.add_argument('--out_dir', default=os.path.join(rutas.GRAFICOS_FINALES_DIR, 'SM_SII_correlacion'))
     ap.add_argument('--sobrescribir', action='store_true')
@@ -370,6 +464,7 @@ def main():
     ra = f"Ra{args.area_ratio:g}"
 
     filas = []
+    corr_por_forma, stats_todas, rhos_todas = {}, {}, {}
     for forma in args.formas:
         corr = corridas_de_forma(av, forma, args.area_ratio, args.tol_ra)
         if not corr:
@@ -380,8 +475,10 @@ def main():
             f, rho, bl = analizar(forma, chi, h, x, args.k_max)
             stats[h], rhos[h], bloques[h] = f, rho, bl
             filas.append(f)
+            stats_todas[h], rhos_todas[h] = f, rho
             if len(x) < 400:
                 print(f"  [aviso] {forma} chi = {chi:g}: solo {len(x)} avalanchas")
+        corr_por_forma[forma] = corr
         pedidos = args.chi_fig or (CHI_FIG_DISCO if forma == 'Disco-Disco' else None)
         sel = elegir_chi([c for c, *_ in corr], args.n_fig, pedidos)
         fig_corr = [t for t in corr if any(np.isclose(t[0], s) for s in sel)]
@@ -397,6 +494,13 @@ def main():
 
     if not filas:
         sys.exit("[!] No hubo corridas para analizar.")
+    ejemplos = _ejemplos(corr_por_forma, args.chi_resumen, args.chi_resumen_disco)
+    print("[+] Figuras resumen: " + "; ".join(f"{f} chi = {', '.join(f'{t[0]:g}' for t in v)}"
+                                              for f, v in ejemplos.items()))
+    print("   ", figura_resumen_primer_retorno(ejemplos, stats_todas, no_pisar(
+        os.path.join(args.out_dir, f"primer_retorno_formas_{ra}.pdf"), args.sobrescribir)))
+    print("   ", figura_resumen_autocorrelacion(ejemplos, rhos_todas, no_pisar(
+        os.path.join(args.out_dir, f"autocorrelacion_formas_{ra}.pdf"), args.sobrescribir), args.k_max))
     df = pd.DataFrame(filas)
     df['p_BH'] = benjamini_hochberg(df['p_valor'])
     df['forma'] = pd.Categorical(df['forma'], [f for f in args.formas if f in set(df['forma'])], ordered=True)
