@@ -15,6 +15,15 @@ Uso:
   python3 analysis/utils/pasadas_por_silo.py /ruta/a/la/simulacion
   # o buscarlas en master_sim_index.csv (ej. disco grande + cuadrado chico, chi = 0.1, R_a = 0.1)
   python3 analysis/utils/pasadas_por_silo.py --sistema Disco-Cuad --chi 0.1 --area_ratio 0.1
+
+  # que hay en el indice (sistema, chi, R_a, carpeta y si existe en esta PC)
+  python3 analysis/utils/pasadas_por_silo.py --listar
+  python3 analysis/utils/pasadas_por_silo.py --listar --sistema Disco-Cuad
+
+  # si los datos se movieron: reemplazar el comienzo de las rutas del indice
+  python3 analysis/utils/pasadas_por_silo.py --sistema Disco-Cuad --chi 0.1 \
+      --prefijo_viejo /home/juli/work/lab/project/sim-binary-shapes-2d/datos_simulaciones \
+      --prefijo_nuevo /ruta/nueva/datos_simulaciones
 """
 import argparse
 import os
@@ -99,18 +108,35 @@ def main():
     ap.add_argument('--sistema', default=None, help='system_type del indice (ej. Disco-Cuad)')
     ap.add_argument('--chi', type=float, default=None)
     ap.add_argument('--area_ratio', type=float, default=None)
+    ap.add_argument('--listar', action='store_true',
+                    help='solo muestra las simulaciones del indice que cumplen los filtros y si su carpeta existe')
+    ap.add_argument('--prefijo_viejo', default=None, help='comienzo de las rutas del indice a reemplazar')
+    ap.add_argument('--prefijo_nuevo', default=None, help='comienzo nuevo')
     args = ap.parse_args()
 
     carpetas = list(args.carpetas)
-    if args.sistema:
+    if args.sistema or args.listar:
         idx = pd.read_csv(args.index)
-        sel = idx[idx['system_type'] == args.sistema]
+        if args.prefijo_viejo and args.prefijo_nuevo:
+            idx['path'] = idx['path'].astype(str).str.replace(args.prefijo_viejo, args.prefijo_nuevo, n=1, regex=False)
+        sel = idx[idx['system_type'] == args.sistema] if args.sistema else idx
         if args.chi is not None:
             sel = sel[np.isclose(sel['chi'].astype(float), args.chi)]
         if args.area_ratio is not None:
             sel = sel[np.isclose(sel['area_ratio_nominal'].astype(float), args.area_ratio, atol=0.02)]
+        if args.listar:
+            if not args.sistema:
+                print("Simulaciones por sistema:")
+                print(idx['system_type'].value_counts().to_string())
+                print()
+            t = sel[['system_type', 'chi', 'area_ratio_nominal', 'path']].copy()
+            t['existe'] = t['path'].map(lambda c: 'si' if os.path.isdir(str(c)) else 'NO')
+            with pd.option_context('display.width', 250, 'display.max_colwidth', 140, 'display.max_rows', 500):
+                print(t.sort_values(['system_type', 'chi', 'area_ratio_nominal']).to_string(index=False))
+            print(f"\n{(t['existe'] == 'si').sum()} de {len(t)} carpetas existen en esta PC.")
+            return
         if sel.empty:
-            sys.exit("[!] Ninguna simulacion del indice cumple los filtros.")
+            sys.exit("[!] Ninguna simulacion del indice cumple los filtros (probar con --listar).")
         carpetas += sel['path'].tolist()
     if not carpetas:
         sys.exit("[!] Pasar carpetas o --sistema/--chi/--area_ratio.")
