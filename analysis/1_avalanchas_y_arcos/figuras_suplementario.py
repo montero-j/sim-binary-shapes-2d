@@ -58,7 +58,13 @@ def guardar(fig, nombre):
     print(f"  -> {path}")
 
 
+# False con --sin_letras: las letras (a)-(d) las pone LaTeX encima de la figura
+LETRAS_EN_FIGURA = True
+
+
 def letra(ax, txt):
+    if not LETRAS_EN_FIGURA:
+        return
     ax.text(0.03, 0.97, txt, transform=ax.transAxes, ha='left', va='top', fontsize='large')
 
 
@@ -239,7 +245,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--min_arcos', type=int, default=20,
                     help='SM-tortuosity-vs-chi: minimo de arcos para graficar un chi (default 20)')
+    ap.add_argument('--sin_letras', action='store_true',
+                    help='sin las letras (a)-(d) de los paneles (para ponerlas desde LaTeX)')
     args = ap.parse_args()
+    global LETRAS_EN_FIGURA
+    LETRAS_EN_FIGURA = not args.sin_letras
     gf.aplicar_estilo()
     print("[+] Figuras del Supplemental (R_a = 0.1)")
     if os.path.exists(CFG.data_path):

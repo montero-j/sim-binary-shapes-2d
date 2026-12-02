@@ -61,6 +61,8 @@ CHI_RESUMEN = [0.1, 0.3]
 CHI_RESUMEN_DISCO = [0.1, 0.2]
 # letra de las leyendas de autocorrelacion_formas (pt); se cambia con --fs_leyenda
 FS_LEYENDA_RESUMEN = 16
+# False con --sin_letras: las letras (a)-(d) las pone LaTeX encima de la figura
+LETRAS_EN_FIGURA = True
 
 
 # ---------------------------------------------------------------------------
@@ -345,7 +347,7 @@ def figura_resumen_autocorrelacion(ejemplos, rhos, out, k_max):
         ax.set_ylabel(r"$\rho(k)$")
     for ax in axes.flat[len(formas):]:
         ax.set_visible(False)
-    for ax, letra in zip(axes.flat, "abcd"):
+    for ax, letra in zip(axes.flat, "abcd" if LETRAS_EN_FIGURA else ""):
         # a la derecha de la caida de rho(0) = 1 a rho(1), que esta pegada al eje y
         ax.text(0.12, 0.95, f"({letra})", transform=ax.transAxes, ha='left', va='top', fontsize=FS_LEYENDA_RESUMEN)
     fig.tight_layout()
@@ -441,7 +443,7 @@ def no_pisar(path, sobrescribir):
 
 
 def main():
-    global FS_LEYENDA_RESUMEN
+    global FS_LEYENDA_RESUMEN, LETRAS_EN_FIGURA
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--av', default=os.path.join(rutas.AVALANCHE_DIR, 'resultados_completos_esqueleto.csv'))
     ap.add_argument('--index', default=rutas.MASTER_INDEX)
@@ -451,6 +453,8 @@ def main():
     ap.add_argument('--chi_fig', type=float, nargs='+', default=None,
                     help='chi de las figuras (default: ~6 que cubren el rango; disco-disco: los del borrador)')
     ap.add_argument('--n_fig', type=int, default=6)
+    ap.add_argument('--sin_letras', action='store_true',
+                    help='autocorrelacion_formas sin las letras (a)-(d) (para ponerlas desde LaTeX)')
     ap.add_argument('--fs_leyenda', type=float, default=FS_LEYENDA_RESUMEN,
                     help=f'letra de las leyendas de autocorrelacion_formas en pt (default {FS_LEYENDA_RESUMEN})')
     ap.add_argument('--chi_resumen', type=float, nargs='+', default=CHI_RESUMEN,
@@ -462,6 +466,7 @@ def main():
     ap.add_argument('--sobrescribir', action='store_true')
     args = ap.parse_args()
     FS_LEYENDA_RESUMEN = args.fs_leyenda
+    LETRAS_EN_FIGURA = not args.sin_letras
 
     for p in (args.av, args.index):
         if not os.path.exists(p):
