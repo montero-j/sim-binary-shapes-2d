@@ -60,6 +60,8 @@ def guardar(fig, nombre):
 
 # False con --sin_letras: las letras (a)-(d) las pone LaTeX encima de la figura
 LETRAS_EN_FIGURA = True
+# True con --figuras_anchas: SM-clogging-zoom en el tamano anterior (ancho de pagina)
+FIGURAS_ANCHAS = False
 
 
 def letra(ax, txt):
@@ -112,7 +114,11 @@ def fig_matrix_linear(df):
 
 
 def fig_clogging_zoom(df, chi_max=0.2):
-    fig, axes = plt.subplots(2, 2, figsize=(10, 7.5))
+    """Compacta por defecto (ancho de una columna): forma y letra en el titulo
+    de cada panel, una sola leyenda de R_a arriba de la figura y el eje x
+    rotulado solo abajo. Con --figuras_anchas, la version anterior."""
+    ancha = FIGURAS_ANCHAS
+    fig, axes = plt.subplots(2, 2, figsize=(10, 7.5) if ancha else (7.4, 6.2), sharex=not ancha)
     colores, marcadores = gf.SEQ_STYLE(3)
     for ax, sis, let in zip(axes.flat, SISTEMAS, LETRAS):
         d = sin_chis_excluidos(df[(df['sistema'] == sis) & (df['chi'] > 0) & (df['chi'] <= chi_max + 1e-9)])
@@ -132,13 +138,26 @@ def fig_clogging_zoom(df, chi_max=0.2):
             x = ([0.0] if p0 is not None else []) + g['chi'].tolist()
             y = ([p0] if p0 is not None else []) + g['y'].tolist()
             e = ([e0] if p0 is not None else []) + g['e'].tolist()
-            ax.errorbar(x, y, yerr=e, fmt=f'{m}-', color=c, label=rf"$R_{{\rm a}} = {r_a:g}$", **gf.ERRORBAR_KW)
+            ax.errorbar(x, y, yerr=e, fmt=f'{m}-', color=c, label=rf"$R_{{\rm a}} = {r_a:g}$",
+                        ms=None if ancha else 5, **gf.ERRORBAR_KW)
         ax.set_xlim(-0.005, chi_max + 0.005)
-        ax.set_xlabel(r"Concentration $\chi$")
         ax.set_ylabel(r"$\ln(\langle s \rangle + 1)$")
-        ax.legend(title=etiqueta(sis), loc='lower right', fontsize='small', title_fontsize='small')
-        letra(ax, let)
-    fig.tight_layout()
+        if ancha:
+            ax.set_xlabel(r"Concentration $\chi$")
+            ax.legend(title=etiqueta(sis), loc='lower right', fontsize='small', title_fontsize='small')
+            letra(ax, let)
+        else:
+            ax.set_title((f"{let} " if LETRAS_EN_FIGURA else "") + etiqueta(sis), fontsize='x-large')
+            ax.set_xticks([0, 0.05, 0.1, 0.15, 0.2])
+    if not ancha:
+        for ax in axes[-1, :]:
+            ax.set_xlabel(r"Concentration $\chi$")
+        h, l = next(ax for ax in axes.flat if ax.get_visible()).get_legend_handles_labels()
+        fig.legend(h, l, loc='upper center', ncol=len(l), frameon=False, fontsize='large',
+                   handlelength=1.8, columnspacing=1.2, bbox_to_anchor=(0.5, 1.0))
+        fig.tight_layout(rect=(0, 0, 1, 0.93))
+    else:
+        fig.tight_layout()
     guardar(fig, "SM-clogging-zoom.pdf")
 
 
@@ -247,9 +266,13 @@ def main():
                     help='SM-tortuosity-vs-chi: minimo de arcos para graficar un chi (default 20)')
     ap.add_argument('--sin_letras', action='store_true',
                     help='sin las letras (a)-(d) de los paneles (para ponerlas desde LaTeX)')
+    ap.add_argument('--figuras_anchas', action='store_true',
+                    help='SM-clogging-zoom en el tamano anterior (ancho de pagina); por defecto compacta '
+                         '(ancho de una columna)')
     args = ap.parse_args()
-    global LETRAS_EN_FIGURA
+    global LETRAS_EN_FIGURA, FIGURAS_ANCHAS
     LETRAS_EN_FIGURA = not args.sin_letras
+    FIGURAS_ANCHAS = args.figuras_anchas
     gf.aplicar_estilo()
     print("[+] Figuras del Supplemental (R_a = 0.1)")
     if os.path.exists(CFG.data_path):
