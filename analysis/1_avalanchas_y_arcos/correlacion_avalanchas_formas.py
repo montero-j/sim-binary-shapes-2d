@@ -326,14 +326,17 @@ def figura_resumen_primer_retorno(ejemplos, stats, out, horizontal=False):
     return guardar_figura(out, fig)
 
 
-def figura_resumen_autocorrelacion(ejemplos, rhos, out, k_max):
+def figura_resumen_autocorrelacion(ejemplos, rhos, out, k_max, ancha=False):
     """2x2 paneles, uno por forma, con rho(k) de los ejemplos de chi y la banda
     +-1.96/sqrt(N) (gris oscuro: N mas grande; claro: N mas chico)."""
     aplicar_estilo()
     formas = list(ejemplos)
     ncol = 2 if len(formas) > 1 else 1
     nfil = int(np.ceil(len(formas) / ncol))
-    fig, axes = plt.subplots(nfil, ncol, figsize=(6.0 * ncol, 4.2 * nfil), sharex=True, sharey=True,
+    # por defecto compacta (ancho de una columna: al reducirla, la letra queda
+    # del tamano del texto); ancha=True: la version anterior, para ancho de pagina
+    tam = (6.0, 4.2) if ancha else (3.7, 3.0)
+    fig, axes = plt.subplots(nfil, ncol, figsize=(tam[0] * ncol, tam[1] * nfil), sharex=True, sharey=True,
                              squeeze=False)
     estilos_linea = ['-', '--', ':', '-.']
     for ax, forma in zip(axes.flat, formas):
@@ -348,20 +351,29 @@ def figura_resumen_autocorrelacion(ejemplos, rhos, out, k_max):
         for (chi, h, meta, x), ls in zip(corr, estilos_linea):
             rho = np.concatenate([[1.0], rhos[h]])
             k = np.arange(len(rho))
-            ax.plot(k, rho, marker=marker, ls=ls, color=color, ms=5,
+            ax.plot(k, rho, marker=marker, ls=ls, color=color, ms=5 if ancha else 4,
                     mfc=color if ls == '-' else 'white', label=rf"$\chi = {chi:g}$")
         ax.set_xlim(-0.5, k_max + 0.5)
+        if not ancha:
+            ax.set_ylim(-0.45, 1.65)  # lugar arriba para la leyenda, sin tapar rho(0) = 1
+            ax.set_yticks([0.0, 0.5, 1.0])
         ax.legend(title=nombre, loc='upper right', fontsize=FS_LEYENDA_RESUMEN, title_fontsize=FS_LEYENDA_RESUMEN,
-                  handlelength=2.5)
+                  handlelength=2.5 if ancha else 2.0, ncol=1 if ancha else 2, columnspacing=1.0,
+                  borderaxespad=0.3, framealpha=0.9)
     for ax in axes[-1, :]:
         ax.set_xlabel(r"Lag $k$ (avalanches)")
+    if not ancha:
+        # compacta: la letra va en el titulo de la leyenda, "(a) Triangle-Disk"
+        for ax, letra in zip(axes.flat, "abcd" if LETRAS_EN_FIGURA else ""):
+            leg = ax.get_legend()
+            leg.set_title(f"({letra}) {leg.get_title().get_text()}")
     for ax in axes[:, 0]:
         ax.set_ylabel(r"$\rho(k)$")
     for ax in axes.flat[len(formas):]:
         ax.set_visible(False)
-    for ax, letra in zip(axes.flat, "abcd" if LETRAS_EN_FIGURA else ""):
+    for ax, letra in zip(axes.flat, "abcd" if (LETRAS_EN_FIGURA and ancha) else ""):
         # a la derecha de la caida de rho(0) = 1 a rho(1), que esta pegada al eje y
-        ax.text(0.12, 0.95, f"({letra})", transform=ax.transAxes, ha='left', va='top', fontsize=FS_LEYENDA_RESUMEN)
+        ax.text(0.12 if ancha else 0.1, 0.95, f"({letra})", transform=ax.transAxes, ha='left', va='top', fontsize=FS_LEYENDA_RESUMEN)
     fig.tight_layout()
     return guardar_figura(out, fig)
 
@@ -476,6 +488,9 @@ def main():
     ap.add_argument('--primer_retorno_horizontal', action='store_true',
                     help='primer_retorno_formas en 4x2 (una columna por forma, ancho de pagina); '
                          'por defecto 2x4 (una fila por forma, ancho de columna)')
+    ap.add_argument('--autocorrelacion_ancha', action='store_true',
+                    help='autocorrelacion_formas en el tamano anterior (ancho de pagina); por defecto compacta '
+                         '(ancho de columna)')
     ap.add_argument('--k_max', type=int, default=20)
     ap.add_argument('--out_dir', default=os.path.join(rutas.GRAFICOS_FINALES_DIR, 'SM_SII_correlacion'))
     ap.add_argument('--sobrescribir', action='store_true')
@@ -528,7 +543,8 @@ def main():
         os.path.join(args.out_dir, f"primer_retorno_formas_{ra}.pdf"), args.sobrescribir),
         horizontal=args.primer_retorno_horizontal))
     print("   ", figura_resumen_autocorrelacion(ejemplos, rhos_todas, no_pisar(
-        os.path.join(args.out_dir, f"autocorrelacion_formas_{ra}.pdf"), args.sobrescribir), args.k_max))
+        os.path.join(args.out_dir, f"autocorrelacion_formas_{ra}.pdf"), args.sobrescribir), args.k_max,
+        ancha=args.autocorrelacion_ancha))
     df = pd.DataFrame(filas)
     df['p_BH'] = benjamini_hochberg(df['p_valor'])
     df['forma'] = pd.Categorical(df['forma'], [f for f in args.formas if f in set(df['forma'])], ordered=True)
