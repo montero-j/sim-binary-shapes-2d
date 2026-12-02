@@ -26,7 +26,7 @@ NO se sobrescribe ningun archivo existente salvo con --sobrescribir):
   autocorrelacion_<Forma>-Disco_Ra0.1.pdf  rho(k), k = 0..20, banda 95 %
   bloques_<Forma>-Disco_Ra0.1.pdf          SEM(b)/SEM(1) vs b (extra)
   primer_retorno_formas_Ra0.1.pdf          resumen para el SM: 2 chi por forma (--chi_resumen),
-                                           una columna por forma
+                                           una fila por forma (2x4; --primer_retorno_horizontal: 4x2)
   autocorrelacion_formas_Ra0.1.pdf         resumen para el SM: un panel por forma, los mismos chi
   tabla_correlacion_Ra0.1.csv / .md        una fila por (forma, chi)
   resumen_correlacion_Ra0.1.md             resumen automatico (que casos son significativos)
@@ -285,17 +285,26 @@ def _ejemplos(corr_por_forma, chis, chis_disco):
     return out
 
 
-def figura_resumen_primer_retorno(ejemplos, stats, out):
-    """Una columna por forma, una fila por ejemplo de chi: s_{i+1} vs s_i
-    (log-log) con la diagonal, color de la forma, y chi y r_S en el titulo."""
+def figura_resumen_primer_retorno(ejemplos, stats, out, horizontal=False):
+    """s_{i+1} vs s_i (log-log) con la diagonal, color de la forma, y chi y
+    r_S en el titulo. Por defecto una fila por forma y una columna por ejemplo
+    de chi (2x4, alta, para el ancho de una columna); con horizontal=True una
+    columna por forma y una fila por chi (4x2, para el ancho de la pagina)."""
     aplicar_estilo()
     formas = list(ejemplos)
-    nfil = max(len(v) for v in ejemplos.values())
-    fig, axes = plt.subplots(nfil, len(formas), figsize=(3.3 * len(formas), 3.3 * nfil), squeeze=False)
+    n_chi = max(len(v) for v in ejemplos.values())
+    if horizontal:
+        nfil, ncol = n_chi, len(formas)
+        fig, axes = plt.subplots(nfil, ncol, figsize=(3.3 * ncol, 3.3 * nfil), squeeze=False)
+        celda = lambda j, i: axes[i, j]
+    else:
+        nfil, ncol = len(formas), n_chi
+        fig, axes = plt.subplots(nfil, ncol, figsize=(2.6 * ncol, 2.75 * nfil), squeeze=False)
+        celda = lambda j, i: axes[j, i]
     for j, forma in enumerate(formas):
         color, _, nombre = estilo_sistema(forma)
-        for i in range(nfil):
-            ax = axes[i, j]
+        for i in range(n_chi):
+            ax = celda(j, i)
             if i >= len(ejemplos[forma]):
                 ax.set_visible(False)
                 continue
@@ -306,7 +315,10 @@ def figura_resumen_primer_retorno(ejemplos, stats, out):
             lo, hi = min(a[ok].min(), b[ok].min()), max(a[ok].max(), b[ok].max())
             ax.plot([lo, hi], [lo, hi], **REF_LINE_KW)
             titulo = rf"$\chi = {chi:g}$,  $r_S = {stats[h]['r_S']:+.2f}$"
-            ax.set_title((f"{nombre}\n" if i == 0 else "") + titulo, fontsize='medium')
+            if horizontal:
+                ax.set_title((f"{nombre}\n" if i == 0 else "") + titulo, fontsize='medium')
+            else:
+                ax.set_title(f"{nombre}\n{titulo}", fontsize="x-large")
             ax.set_xlabel(r"$s_i$")
             ax.set_ylabel(r"$s_{i+1}$")
             ax.set_aspect('equal', adjustable='datalim')
@@ -461,6 +473,9 @@ def main():
                     help=f'chi de los ejemplos de cada poligono en las figuras resumen (default {CHI_RESUMEN})')
     ap.add_argument('--chi_resumen_disco', type=float, nargs='+', default=CHI_RESUMEN_DISCO,
                     help=f'idem para disco-disco (default {CHI_RESUMEN_DISCO})')
+    ap.add_argument('--primer_retorno_horizontal', action='store_true',
+                    help='primer_retorno_formas en 4x2 (una columna por forma, ancho de pagina); '
+                         'por defecto 2x4 (una fila por forma, ancho de columna)')
     ap.add_argument('--k_max', type=int, default=20)
     ap.add_argument('--out_dir', default=os.path.join(rutas.GRAFICOS_FINALES_DIR, 'SM_SII_correlacion'))
     ap.add_argument('--sobrescribir', action='store_true')
@@ -510,7 +525,8 @@ def main():
     print("[+] Figuras resumen: " + "; ".join(f"{f} chi = {', '.join(f'{t[0]:g}' for t in v)}"
                                               for f, v in ejemplos.items()))
     print("   ", figura_resumen_primer_retorno(ejemplos, stats_todas, no_pisar(
-        os.path.join(args.out_dir, f"primer_retorno_formas_{ra}.pdf"), args.sobrescribir)))
+        os.path.join(args.out_dir, f"primer_retorno_formas_{ra}.pdf"), args.sobrescribir),
+        horizontal=args.primer_retorno_horizontal))
     print("   ", figura_resumen_autocorrelacion(ejemplos, rhos_todas, no_pisar(
         os.path.join(args.out_dir, f"autocorrelacion_formas_{ra}.pdf"), args.sobrescribir), args.k_max))
     df = pd.DataFrame(filas)
