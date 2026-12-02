@@ -61,7 +61,7 @@ CHI_RESUMEN = [0.1, 0.3]
 CHI_RESUMEN_DISCO = [0.1, 0.2]
 # letra de las leyendas de autocorrelacion_formas (pt); se cambia con --fs_leyenda
 FS_LEYENDA_RESUMEN = 16
-FS_LEYENDA_COMPACTA = 12  # autocorrelacion_formas compacta (--fs_leyenda_compacta)
+FS_LEYENDA_COMPACTA = 14  # autocorrelacion_formas compacta (--fs_leyenda_compacta)
 # False con --sin_letras: las letras (a)-(d) las pone LaTeX encima de la figura
 LETRAS_EN_FIGURA = True
 

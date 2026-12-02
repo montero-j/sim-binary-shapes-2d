@@ -60,14 +60,15 @@ def guardar(fig, nombre):
 
 # False con --sin_letras: las letras (a)-(d) las pone LaTeX encima de la figura
 LETRAS_EN_FIGURA = True
-# True con --figuras_anchas: SM-clogging-zoom en el tamano anterior (ancho de pagina)
+# True con --figuras_anchas: SM-clogging-zoom y SM-arch-geometry en el tamano anterior (ancho de pagina)
 FIGURAS_ANCHAS = False
 
 
 def letra(ax, txt):
     if not LETRAS_EN_FIGURA:
         return
-    ax.text(0.03, 0.97, txt, transform=ax.transAxes, ha='left', va='top', fontsize='large')
+    ax.text(0.03, 0.97, txt, transform=ax.transAxes, ha='left', va='top',
+            fontsize='large' if FIGURAS_ANCHAS else 'x-large')
 
 
 def etiqueta(sis):
@@ -157,8 +158,8 @@ def fig_clogging_zoom(df, chi_max=0.2):
         # un poco de lugar arriba de ese panel para que no tape las curvas.
         a = axes.flat[0]
         y0, y1 = a.get_ylim()
-        a.set_ylim(y0, y1 + 0.3 * (y1 - y0))
-        a.legend(loc='upper left', ncol=2, fontsize='medium', handlelength=1.6, columnspacing=0.8,
+        a.set_ylim(y0, y1 + 0.4 * (y1 - y0))
+        a.legend(loc='upper left', ncol=2, fontsize='large', handlelength=1.6, columnspacing=0.8,
                  handletextpad=0.4, labelspacing=0.25, borderpad=0.3, borderaxespad=0.3, framealpha=0.9)
     fig.tight_layout()
     guardar(fig, "SM-clogging-zoom.pdf")
@@ -226,13 +227,21 @@ def fig_geometria_chi_fijo(df_arcos):
         print("  [!] sin arcos a chi = 0.2 y R_a = 0.1")
         return
     paleta = paleta_violin(presentes)  # tambien en (b), para que coincida
-    ticks = [etiqueta(s).replace('-', '-\n') for s in presentes]
-    fig, axes = plt.subplots(2, 2, figsize=(10, 7.5))
+    ancha = FIGURAS_ANCHAS
+    if ancha:
+        ticks = [etiqueta(s).replace('-', '-\n') for s in presentes]
+        nombres = {s: etiqueta(s) for s in presentes}
+    else:
+        # compacta (ancho de una columna): todas las mezclas son "X-Disk", alcanza
+        # con la forma grande (la leyenda del caption lo aclara)
+        ticks = [etiqueta(s).split('-')[0] for s in presentes]
+        nombres = {s: etiqueta(s).split('-')[0] for s in presentes}
+    fig, axes = plt.subplots(2, 2, figsize=(10, 7.5) if ancha else (7.4, 6.4))
     (a, b), (c_, e) = axes
 
     sns.violinplot(data=d, x='sistema', y='Tortuosidad', hue='sistema', order=presentes, palette=paleta,
                    inner='quartile', legend=False, ax=a, cut=0)
-    a.set_ylabel("Arch Tortuosity")
+    a.set_ylabel("Arch Tortuosity" if ancha else "Tortuosity")
 
     for s in presentes:
         g = d[d['sistema'] == s][['Span', 'Longitud']].dropna()
@@ -240,22 +249,30 @@ def fig_geometria_chi_fijo(df_arcos):
         if len(g) > 2:
             p = np.polyfit(g['Span'], g['Longitud'], 1)
             xx = np.linspace(g['Span'].min(), g['Span'].max(), 50)
-            b.plot(xx, np.polyval(p, xx), '-', lw=2.5, color=paleta[s], label=etiqueta(s))
-    b.set_xlabel(r"Arch Span $L_{\rm arch}/d$")
-    b.set_ylabel(r"Arch Length $\ell_{\rm arch}/d$")
-    b.legend(loc='lower right', fontsize='small')
+            b.plot(xx, np.polyval(p, xx), '-', lw=2.5, color=paleta[s], label=nombres[s])
+    b.set_xlabel(r"Arch Span $L_{\rm arch}/d$" if ancha else r"Span $L_{\rm arch}/d$")
+    b.set_ylabel(r"Arch Length $\ell_{\rm arch}/d$" if ancha else r"Length $\ell_{\rm arch}/d$")
+    if ancha:
+        b.legend(loc='lower right', fontsize='small')
+    else:
+        b.legend(loc='lower right', fontsize='large', handlelength=1.5, labelspacing=0.2,
+                 borderpad=0.3, borderaxespad=0.3)
 
     sns.violinplot(data=d, x='sistema', y='Relacion_Aspecto', hue='sistema', order=presentes, palette=paleta,
                    inner='quartile', legend=False, ax=c_, cut=0)
-    c_.set_ylabel(r"Arch Aspect Ratio $L_{\rm arch}/2h_{\rm arch}$")
+    c_.set_ylabel(r"Arch Aspect Ratio $L_{\rm arch}/2h_{\rm arch}$" if ancha
+                  else r"Aspect ratio $L_{\rm arch}/2h_{\rm arch}$")
 
     sns.violinplot(data=d, x='sistema', y='Altura', hue='sistema', order=presentes, palette=paleta,
                    inner='quartile', legend=False, ax=e, cut=0)
-    e.set_ylabel(r"Arch Height $h_{\rm arch}/d$")
+    e.set_ylabel(r"Arch Height $h_{\rm arch}/d$" if ancha else r"Height $h_{\rm arch}/d$")
 
     for ax in (a, c_, e):
         ax.set_xticks(range(len(presentes)))
-        ax.set_xticklabels(ticks, fontsize='small')
+        if ancha:
+            ax.set_xticklabels(ticks, fontsize='small')
+        else:
+            ax.set_xticklabels(ticks, rotation=30, ha='right', rotation_mode='anchor')
         ax.set_xlabel(None)
     for ax, let in zip((a, b, c_, e), LETRAS):
         letra(ax, let)
@@ -270,7 +287,7 @@ def main():
     ap.add_argument('--sin_letras', action='store_true',
                     help='sin las letras (a)-(d) de los paneles (para ponerlas desde LaTeX)')
     ap.add_argument('--figuras_anchas', action='store_true',
-                    help='SM-clogging-zoom en el tamano anterior (ancho de pagina); por defecto compacta '
+                    help='SM-clogging-zoom y SM-arch-geometry en el tamano anterior (ancho de pagina); por defecto compacta '
                          '(ancho de una columna)')
     args = ap.parse_args()
     global LETRAS_EN_FIGURA, FIGURAS_ANCHAS
