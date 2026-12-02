@@ -152,12 +152,15 @@ def fig_clogging_zoom(df, chi_max=0.2):
     if not ancha:
         for ax in axes[-1, :]:
             ax.set_xlabel(r"Concentration $\chi$")
-        h, l = next(ax for ax in axes.flat if ax.get_visible()).get_legend_handles_labels()
-        fig.legend(h, l, loc='upper center', ncol=len(l), frameon=False, fontsize='large',
-                   handlelength=1.8, columnspacing=1.2, bbox_to_anchor=(0.5, 1.0))
-        fig.tight_layout(rect=(0, 0, 1, 0.93))
-    else:
-        fig.tight_layout()
+        # una sola leyenda (es la misma en los 4 paneles), arriba a la izquierda
+        # del panel (a): ahi <s> de los triangulos todavia es chico. Se agrega
+        # un poco de lugar arriba de ese panel para que no tape las curvas.
+        a = axes.flat[0]
+        y0, y1 = a.get_ylim()
+        a.set_ylim(y0, y1 + 0.3 * (y1 - y0))
+        a.legend(loc='upper left', ncol=2, fontsize='medium', handlelength=1.6, columnspacing=0.8,
+                 handletextpad=0.4, labelspacing=0.25, borderpad=0.3, borderaxespad=0.3, framealpha=0.9)
+    fig.tight_layout()
     guardar(fig, "SM-clogging-zoom.pdf")
 
 
