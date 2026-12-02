@@ -61,6 +61,7 @@ CHI_RESUMEN = [0.1, 0.3]
 CHI_RESUMEN_DISCO = [0.1, 0.2]
 # letra de las leyendas de autocorrelacion_formas (pt); se cambia con --fs_leyenda
 FS_LEYENDA_RESUMEN = 16
+FS_LEYENDA_COMPACTA = 12  # autocorrelacion_formas compacta (--fs_leyenda_compacta)
 # False con --sin_letras: las letras (a)-(d) las pone LaTeX encima de la figura
 LETRAS_EN_FIGURA = True
 
@@ -354,12 +355,17 @@ def figura_resumen_autocorrelacion(ejemplos, rhos, out, k_max, ancha=False):
             ax.plot(k, rho, marker=marker, ls=ls, color=color, ms=5 if ancha else 4,
                     mfc=color if ls == '-' else 'white', label=rf"$\chi = {chi:g}$")
         ax.set_xlim(-0.5, k_max + 0.5)
-        if not ancha:
-            ax.set_ylim(-0.45, 1.65)  # lugar arriba para la leyenda, sin tapar rho(0) = 1
+        if ancha:
+            ax.legend(title=nombre, loc='upper right', fontsize=FS_LEYENDA_RESUMEN,
+                      title_fontsize=FS_LEYENDA_RESUMEN, handlelength=2.5)
+        else:
+            # compacta: leyenda en una columna arriba a la derecha (rho ~ 0 ahi;
+            # rho(0) = 1 queda a la izquierda), con letra que entre en el panel
+            ax.set_ylim(-0.45, 1.15)
             ax.set_yticks([0.0, 0.5, 1.0])
-        ax.legend(title=nombre, loc='upper right', fontsize=FS_LEYENDA_RESUMEN, title_fontsize=FS_LEYENDA_RESUMEN,
-                  handlelength=2.5 if ancha else 2.0, ncol=1 if ancha else 2, columnspacing=1.0,
-                  borderaxespad=0.3, framealpha=0.9)
+            ax.legend(title=nombre, loc='upper right', fontsize=FS_LEYENDA_COMPACTA,
+                      title_fontsize=FS_LEYENDA_COMPACTA, handlelength=1.8, borderaxespad=0.3,
+                      borderpad=0.3, labelspacing=0.2, handletextpad=0.5, framealpha=0.9)
     for ax in axes[-1, :]:
         ax.set_xlabel(r"Lag $k$ (avalanches)")
     if not ancha:
@@ -467,7 +473,7 @@ def no_pisar(path, sobrescribir):
 
 
 def main():
-    global FS_LEYENDA_RESUMEN, LETRAS_EN_FIGURA
+    global FS_LEYENDA_RESUMEN, FS_LEYENDA_COMPACTA, LETRAS_EN_FIGURA
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--av', default=os.path.join(rutas.AVALANCHE_DIR, 'resultados_completos_esqueleto.csv'))
     ap.add_argument('--index', default=rutas.MASTER_INDEX)
@@ -488,6 +494,8 @@ def main():
     ap.add_argument('--primer_retorno_horizontal', action='store_true',
                     help='primer_retorno_formas en 4x2 (una columna por forma, ancho de pagina); '
                          'por defecto 2x4 (una fila por forma, ancho de columna)')
+    ap.add_argument('--fs_leyenda_compacta', type=float, default=FS_LEYENDA_COMPACTA,
+                    help=f'letra de las leyendas de autocorrelacion_formas compacta en pt (default {FS_LEYENDA_COMPACTA})')
     ap.add_argument('--autocorrelacion_ancha', action='store_true',
                     help='autocorrelacion_formas en el tamano anterior (ancho de pagina); por defecto compacta '
                          '(ancho de columna)')
@@ -496,6 +504,7 @@ def main():
     ap.add_argument('--sobrescribir', action='store_true')
     args = ap.parse_args()
     FS_LEYENDA_RESUMEN = args.fs_leyenda
+    FS_LEYENDA_COMPACTA = args.fs_leyenda_compacta
     LETRAS_EN_FIGURA = not args.sin_letras
 
     for p in (args.av, args.index):
